@@ -35,7 +35,11 @@ class EventRecord {
       isJoined = data['is_joined'] as bool? ?? false,
       isOwner = data['is_owner'] as bool? ?? false,
       // ШИНЭ: зургийн URL (байхгүй бол null)
-      imageUrl = _cleanUrl(data['zurag']);
+      imageUrl = _cleanUrl(data['zurag']),
+      // ШИНЭ: хандивын данс
+      bankName = _cleanText(data['bank_name']),
+      bankAccount = _cleanText(data['bank_account']),
+      bankHolder = _cleanText(data['bank_holder']);
 
   final String id, title, description, organization, category, location, status;
   final DateTime startsAt, endsAt;
@@ -45,8 +49,17 @@ class EventRecord {
   // ШИНЭ
   final String? imageUrl;
 
+  // ШИНЭ: хандивын дансны мэдээлэл (оруулаагүй бол хоосон мөр)
+  final String bankName, bankAccount, bankHolder;
+
   // ШИНЭ: зураг байгаа эсэхийг шалгах туслах getter
   bool get hasImage => imageUrl != null;
+
+  // ШИНЭ: хандивын данс оруулсан эсэх
+  bool get hasBankAccount => bankAccount.isNotEmpty;
+
+  static String _cleanText(Object? value) =>
+      value is String ? value.trim() : '';
 
   static String? _cleanUrl(Object? value) {
     if (value is! String) return null;
@@ -71,6 +84,10 @@ class EventRecord {
     'isJoined': '$isJoined',
     // ШИНЭ: зураггүй бол хоосон мөр
     'image': imageUrl ?? '',
+    // ШИНЭ: хандивын данс
+    'bankName': bankName,
+    'bankAccount': bankAccount,
+    'bankHolder': bankHolder,
   };
 }
 
@@ -259,6 +276,10 @@ class EventService {
     required DateTime endsAt,
     required int capacity,
     String? imageUrl, // ШИНЭ: заавал биш
+    // ШИНЭ: хандивын данс (заавал биш)
+    String bankName = '',
+    String bankAccount = '',
+    String bankHolder = '',
   }) async {
     final cleanImage = EventRecord._cleanUrl(imageUrl);
     final body = <String, dynamic>{
@@ -272,6 +293,10 @@ class EventService {
       'duusah_ognoo': endsAt.toUtc().toIso8601String(),
       'oroltsohchdiin_too': capacity,
       if (cleanImage != null) 'zurag': cleanImage, // ШИНЭ
+      // ШИНЭ: хандивын данс
+      'bank_name': bankName.trim(),
+      'bank_account': bankAccount.trim(),
+      'bank_holder': bankHolder.trim(),
     };
     try {
       final data = await api.request('/events/create', body: body, post: true);
@@ -289,7 +314,10 @@ class EventService {
           !existing.startsAt.isAtSameMomentAs(startsAt) ||
           !existing.endsAt.isAtSameMomentAs(endsAt) ||
           existing.capacity != capacity ||
-          existing.imageUrl != cleanImage) {
+          existing.imageUrl != cleanImage ||
+          existing.bankName != bankName.trim() ||
+          existing.bankAccount != bankAccount.trim() ||
+          existing.bankHolder != bankHolder.trim()) {
         // ШИНЭ: зураг ч бас таарах ёстой
         rethrow;
       }
@@ -308,6 +336,10 @@ class EventService {
     required DateTime endsAt,
     required int capacity,
     String? imageUrl,
+    // ШИНЭ: хандивын данс
+    String bankName = '',
+    String bankAccount = '',
+    String bankHolder = '',
   }) async {
     final data = await api.request(
       '/events/${Uri.encodeComponent(id)}/edit',
@@ -321,6 +353,10 @@ class EventService {
         'duusah_ognoo': endsAt.toUtc().toIso8601String(),
         'oroltsohchdiin_too': capacity,
         'zurag': imageUrl ?? '',
+        // ШИНЭ: хандивын данс
+        'bank_name': bankName.trim(),
+        'bank_account': bankAccount.trim(),
+        'bank_holder': bankHolder.trim(),
       },
       post: true,
     );

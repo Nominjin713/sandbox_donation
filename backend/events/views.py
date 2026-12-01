@@ -27,14 +27,43 @@ REQUIRED_FIELDS = (
 OPTIONAL_FIELDS = ('argahemjeeniidugaar', 'tulwiindugaar', 'tailbar')
 # ШИНЭ: зургийн талбар (create_event()-д дамжуулахгүй, тусад нь хадгална)
 IMAGE_FIELD = 'zurag'
+# ШИНЭ: хандивын дансны талбарууд ба тэмдэгтийн дээд хязгаар
+BANK_FIELDS = {'bank_name': 100, 'bank_account': 30, 'bank_holder': 100}
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 logger = logging.getLogger(__name__)
+
+
+# ШИНЭ: хандивын дансны утгыг шалгана. partial=True үед зөвхөн ирсэн талбарыг авна.
+def bank_values(body, partial=False):
+    values, errors = {}, {}
+    for field, limit in BANK_FIELDS.items():
+        if field not in body:
+            if not partial:
+                values[field] = ''
+            continue
+        raw = body[field]
+        if raw is None:
+            raw = ''
+        if not isinstance(raw, str):
+            errors[field] = ['Текст утга оруулна уу.']
+            continue
+        raw = raw.strip()
+        if len(raw) > limit:
+            errors[field] = [f'{limit} тэмдэгтээс хэтрэхгүй байна.']
+            continue
+        if field == 'bank_account' and raw and not all(ch.isdigit() or ch in ' -' for ch in raw):
+            errors[field] = ['Дансны дугаарт зөвхөн тоо, зай, зураас орно.']
+            continue
+        values[field] = raw
+    return values, errors
 
 
 def event_data(event, user=None):
     data = {field: getattr(event, event._meta.get_field(field).attname)
             for field in REQUIRED_FIELDS + OPTIONAL_FIELDS}
     data[IMAGE_FIELD] = event.zurag or ''  # ШИНЭ
+    for field in BANK_FIELDS:  # ШИНЭ: хандивын данс
+        data[field] = getattr(event, field) or ''
     data['participant_count'] = getattr(event, 'participant_count', None)
     if data['participant_count'] is None:
         data['participant_count'] = event.registrations.filter(status_id='registered').count()
@@ -225,7 +254,7 @@ def create(request):
         return JsonResponse({'message': 'Зөв JSON хүсэлт илгээнэ үү.'}, status=400)
     if not isinstance(body, dict):
         return JsonResponse({'message': 'JSON object илгээнэ үү.'}, status=400)
-    unknown = set(body) - set(REQUIRED_FIELDS + OPTIONAL_FIELDS + (IMAGE_FIELD,))
+    unknown = set(body) - set(REQUIRED_FIELDS + OPTIONAL_FIELDS + (IMAGE_FIELD,) + tuple(BANK_FIELDS))
     if unknown:
         return JsonResponse({'message': 'Танигдахгүй талбар байна.',
                              'errors': {field: ['Танигдахгүй талбар.'] for field in sorted(unknown)}}, status=400)
@@ -234,6 +263,10 @@ def create(request):
     if not isinstance(image, str) or len(image) > 500 or (image and not _is_uploaded_image(request, image)):
         return JsonResponse({'message': 'Зургаа дахин оруулна уу.',
                              'errors': {IMAGE_FIELD: ['Зураг буруу байна.']}}, status=400)
+    # ШИНЭ: хандивын дансыг шалгах
+    bank, bank_errors = bank_values(body)
+    if bank_errors:
+        return JsonResponse({'message': 'Дансны мэдээллээ шалгана уу.', 'errors': bank_errors}, status=400)
     values = {field: body.get(field) for field in REQUIRED_FIELDS}
     values.update({field: body[field] for field in OPTIONAL_FIELDS if field in body})
     try:
@@ -242,10 +275,17 @@ def create(request):
         return JsonResponse({'message': 'Үйл ажиллагааны дугаар давхардсан байна.', 'errors': exc.message_dict}, status=409)
     except ValidationError as exc:
         return JsonResponse({'message': 'Мэдээллээ шалгана уу.', 'errors': exc.message_dict}, status=400)
-    # ШИНЭ: зургийг хадгалах
+    # ШИНЭ: зураг болон хандивын дансыг хадгалах
+    updated = []
     if image:
         event.zurag = image
-        event.save(update_fields=[IMAGE_FIELD])
+        updated.append(IMAGE_FIELD)
+    for field, value in bank.items():
+        if value:
+            setattr(event, field, value)
+            updated.append(field)
+    if updated:
+        event.save(update_fields=updated)
     return JsonResponse({'message': 'Үйл ажиллагаа амжилттай үүсгэлээ.',
                          'event': event_data(event, token.user)}, status=201)
 
@@ -273,7 +313,7 @@ def edit(request, event_id):
         return JsonResponse({'message': 'Зөв JSON хүсэлт илгээнэ үү.'}, status=400)
     if not isinstance(body, dict):
         return JsonResponse({'message': 'JSON object илгээнэ үү.'}, status=400)
-    allowed = set(REQUIRED_FIELDS) | {'tailbar', IMAGE_FIELD}
+    allowed = set(REQUIRED_FIELDS) | {'tailbar', IMAGE_FIELD} | set(BANK_FIELDS)
     unknown = set(body) - allowed
     if unknown:
         return JsonResponse({'message': 'Танигдахгүй талбар байна.',
@@ -315,6 +355,12 @@ def edit(request, event_id):
         return JsonResponse({'message': 'Зургаа дахин оруулна уу.',
                              'errors': {IMAGE_FIELD: ['Зураг буруу байна.']}}, status=400)
     event.zurag = image
+    # ШИНЭ: хандивын данс
+    bank, bank_errors = bank_values(body, partial=True)
+    if bank_errors:
+        return JsonResponse({'message': 'Дансны мэдээллээ шалгана уу.', 'errors': bank_errors}, status=400)
+    for field, value in bank.items():
+        setattr(event, field, value)
     try:
         event.full_clean(validate_unique=False)
     except ValidationError as exc:

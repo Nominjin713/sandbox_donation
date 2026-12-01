@@ -6,6 +6,7 @@ import 'create_event_page.dart';
 import '../services/auth_service.dart';
 import '../services/event_service.dart';
 import 'event_detail_page.dart';
+import 'event_ad_banner.dart'; // ШИНЭ
 import 'profile_page.dart';
 import '../theme/app_theme.dart';
 
@@ -126,39 +127,53 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final desktop = constraints.maxWidth >= 1120;
-            final content = _DashboardMain(
-              authService: _authService, // ШИНЭ: профайл товчинд хэрэгтэй
-              events: _events,
-              loading: _loadingEvents,
-              error: _eventsError,
-              signedIn: _session != null,
-              userName: _session?.name ?? '',
-              onEvents: _openEvents,
-              onLogin: () => _openAuth(),
-              onRegister: () => _openAuth(register: true),
-              onCreate: _openCreate,
-              onRetry: _loadEvents,
-              onOpenEvent: _openEvent,
-            );
-
-            if (!desktop) return content;
-            return Row(
-              children: [
-                _DesktopSidebar(
-                  onEvents: _openEvents,
-                  onCreate: _openCreate,
-                  isSignedIn: _session != null,
-                ),
-                Expanded(child: content),
-                const _DashboardAside(),
-              ],
-            );
-          },
+        // ШИНЭ: баруун доод буланд хөвөх реклам байрлуулахын тулд Stack
+        child: Stack(
+          children: [
+            Positioned.fill(child: _buildDashboard()),
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: EventAdBanner(events: _events, onTap: _openEvent),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDashboard() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 1120;
+        final content = _DashboardMain(
+          authService: _authService, // ШИНЭ: профайл товчинд хэрэгтэй
+          events: _events,
+          loading: _loadingEvents,
+          error: _eventsError,
+          signedIn: _session != null,
+          userName: _session?.name ?? '',
+          onEvents: _openEvents,
+          onLogin: () => _openAuth(),
+          onRegister: () => _openAuth(register: true),
+          onCreate: _openCreate,
+          onRetry: _loadEvents,
+          onOpenEvent: _openEvent,
+        );
+
+        if (!desktop) return content;
+        return Row(
+          children: [
+            _DesktopSidebar(
+              onEvents: _openEvents,
+              onCreate: _openCreate,
+              isSignedIn: _session != null,
+            ),
+            Expanded(child: content),
+            const _DashboardAside(),
+          ],
+        );
+      },
     );
   }
 }
@@ -747,11 +762,7 @@ class _DashboardMain extends StatelessWidget {
                 (index) {
                   final accent = brandAccents[index % brandAccents.length];
                   return ActionChip(
-                    avatar: Icon(
-                      categoryIcons[index],
-                      size: 15,
-                      color: accent,
-                    ),
+                    avatar: Icon(categoryIcons[index], size: 15, color: accent),
                     label: Text(categories[index]),
                     onPressed: onEvents,
                     backgroundColor: brandAccentSurface(accent),

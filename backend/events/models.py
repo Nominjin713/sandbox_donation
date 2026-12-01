@@ -55,6 +55,10 @@ class Event(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(2147483647)], verbose_name='Оролцогчдын тоо')
     # ШИНЭ: зургийн URL. Хуучин эвентүүд хоосон ('') утгатай үлдэнэ.
     zurag = models.CharField(max_length=500, blank=True, default='', verbose_name='Зураг')
+    # ШИНЭ: хандивын данс. Хоосон бол дансаа оруулаагүй гэсэн үг.
+    bank_name = models.CharField(max_length=100, blank=True, default='', verbose_name='Банк')
+    bank_account = models.CharField(max_length=30, blank=True, default='', verbose_name='Дансны дугаар')
+    bank_holder = models.CharField(max_length=100, blank=True, default='', verbose_name='Данс эзэмшигч')
 
     def clean(self):
         super().clean()

@@ -334,6 +334,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           Icons.business_rounded,
                           'Зохион байгуулагч',
                           event.organization,
+                          verified: true, // ШИНЭ: шар баталгаат тэмдэг
                         ),
 
                         _info(
@@ -344,6 +345,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       ],
                     ),
                   ),
+
+                  // ШИНЭ: хандив хүлээн авах данс
+                  if (event.hasBankAccount) ...[
+                    const SizedBox(height: 16),
+                    _buildBankCard(event),
+                  ],
 
                   const SizedBox(height: 16),
 
@@ -774,6 +781,79 @@ class _EventDetailPageState extends State<EventDetailPage> {
     );
   }
 
+  // ШИНЭ: хандив хүлээн авах дансны хэсэг
+  Widget _buildBankCard(EventRecord event) {
+    return _card(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionTitle(
+            icon: Icons.volunteer_activism_outlined,
+            title: 'Хандив хүлээн авах данс',
+          ),
+          const SizedBox(height: 14),
+          if (event.bankName.isNotEmpty)
+            _info(Icons.account_balance_rounded, 'Банк', event.bankName),
+          if (event.bankHolder.isNotEmpty)
+            _info(Icons.person_rounded, 'Данс эзэмшигч', event.bankHolder),
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            decoration: BoxDecoration(
+              color: backgroundBlue,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFDDF4F8)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Дансны дугаар',
+                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        event.bankAccount,
+                        style: const TextStyle(
+                          color: darkBlue,
+                          fontSize: 20,
+                          letterSpacing: 1.1,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Дансны дугаарыг хуулах',
+                  color: primaryBlue,
+                  icon: const Icon(Icons.copy_rounded),
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: event.bankAccount),
+                    );
+
+                    if (!mounted) return;
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Дансны дугаарыг хууллаа.'),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _card(Widget child) {
     return Container(
       width: double.infinity,
@@ -794,7 +874,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
     );
   }
 
-  Widget _info(IconData icon, String label, String value) {
+  Widget _info(IconData icon, String label, String value,
+      {bool verified = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
@@ -812,18 +893,49 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   style: const TextStyle(color: Colors.grey, fontSize: 12),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: darkBlue,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                  ),
+                // ШИНЭ: зохион байгуулагчийн нэрийн ард шар баталгаат тэмдэг
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        value,
+                        style: const TextStyle(
+                          color: darkBlue,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    if (verified) ...[
+                      const SizedBox(width: 6),
+                      const VerifiedBadge(),
+                    ],
+                  ],
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// ШИНЭ: зохион байгуулагчийн баталгаат шар тэмдэг
+class VerifiedBadge extends StatelessWidget {
+  const VerifiedBadge({super.key, this.size = 18});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Баталгаажсан зохион байгуулагч',
+      child: Icon(
+        Icons.verified_rounded,
+        size: size,
+        color: const Color(0xFFF2B705),
       ),
     );
   }

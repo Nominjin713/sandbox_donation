@@ -49,6 +49,11 @@ class _CreateEventPageState extends State<CreateEventPage> {
   final _locationController = TextEditingController();
   final _slotsController = TextEditingController();
 
+  // ШИНЭ: хандивын данс
+  final _bankNameController = TextEditingController();
+  final _bankAccountController = TextEditingController();
+  final _bankHolderController = TextEditingController();
+
   final List<String> _categories = [
     'Байгаль орчин',
     'Нийгмийн халамж',
@@ -97,6 +102,10 @@ class _CreateEventPageState extends State<CreateEventPage> {
     _selectedEndDate = event.endsAt;
     _category = eventCategories[event.category] ?? event.category;
     _uploadedImageUrl = event.imageUrl;
+    // ШИНЭ: хандивын данс
+    _bankNameController.text = event.bankName;
+    _bankAccountController.text = event.bankAccount;
+    _bankHolderController.text = event.bankHolder;
   }
 
   @override
@@ -108,6 +117,10 @@ class _CreateEventPageState extends State<CreateEventPage> {
     _dateController.dispose();
     _locationController.dispose();
     _slotsController.dispose();
+    // ШИНЭ: хандивын данс
+    _bankNameController.dispose();
+    _bankAccountController.dispose();
+    _bankHolderController.dispose();
     super.dispose();
   }
 
@@ -404,6 +417,10 @@ class _CreateEventPageState extends State<CreateEventPage> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 26),
+
+                      // ШИНЭ: хандив хүлээн авах данс
+                      _buildBankSection(),
                       const SizedBox(height: 28),
 
                       if (_error != null)
@@ -450,6 +467,135 @@ class _CreateEventPageState extends State<CreateEventPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  // ШИНЭ: хандив хүлээн авах дансны хэсэг
+  Widget _buildBankSection() {
+    final hasAccount = _bankAccountController.text.trim().isNotEmpty;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: backgroundBlue,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderBlue),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.account_balance_rounded,
+                color: primaryBlue,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildLabel('Хандив хүлээн авах данс', required: false),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Padding(
+            padding: EdgeInsets.only(left: 4),
+            child: Text(
+              'Данс оруулбал дэлгэрэнгүй хуудсан дээр харагдаж, '
+              'хүмүүс шууд хандив илгээх боломжтой.',
+              style: TextStyle(
+                color: Color(0xFF4F7F8B),
+                fontSize: 12,
+                height: 1.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          _buildLabel('Банк', required: false),
+          const SizedBox(height: 9),
+          _buildField(
+            controller: _bankNameController,
+            hint: 'Жишээ: Хаан банк',
+            icon: Icons.account_balance_outlined,
+            validator: (value) {
+              final text = (value ?? '').trim();
+              if (text.length > 100) {
+                return '100 тэмдэгтээс хэтрэхгүй байна.';
+              }
+              if (text.isEmpty &&
+                  _bankAccountController.text.trim().isNotEmpty) {
+                return 'Банкны нэрээ оруулна уу.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+
+          _buildLabel('Дансны дугаар', required: false),
+          const SizedBox(height: 9),
+          _buildField(
+            controller: _bankAccountController,
+            hint: 'Жишээ: 5000123456',
+            icon: Icons.credit_card_rounded,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9 -]')),
+              LengthLimitingTextInputFormatter(30),
+            ],
+            validator: (value) {
+              final text = (value ?? '').trim();
+              if (text.isEmpty) return null;
+              final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+              if (digits.length < 6 || digits.length > 20) {
+                return 'Дансны дугаарыг 6–20 оронтой бичнэ үү.';
+              }
+              return null;
+            },
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 16),
+
+          _buildLabel('Данс эзэмшигч', required: false),
+          const SizedBox(height: 9),
+          _buildField(
+            controller: _bankHolderController,
+            hint: 'Жишээ: Б. Болд',
+            icon: Icons.person_outline_rounded,
+            validator: (value) {
+              final text = (value ?? '').trim();
+              if (text.length > 100) {
+                return '100 тэмдэгтээс хэтрэхгүй байна.';
+              }
+              if (text.isEmpty &&
+                  _bankAccountController.text.trim().isNotEmpty) {
+                return 'Данс эзэмшигчийн нэрийг оруулна уу.';
+              }
+              return null;
+            },
+          ),
+
+          if (hasAccount) ...[
+            const SizedBox(height: 14),
+            const Row(
+              children: [
+                Icon(Icons.verified_rounded, color: Color(0xFFF2B705), size: 18),
+                SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Дансаа зөв эсэхийг нягталж оруулаарай.',
+                    style: TextStyle(
+                      color: Color(0xFF4F7F8B),
+                      fontSize: 12,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -660,6 +806,7 @@ class _CreateEventPageState extends State<CreateEventPage> {
     List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
     VoidCallback? onTap,
+    ValueChanged<String>? onChanged, // ШИНЭ
     bool readOnly = false,
   }) {
     return TextFormField(
@@ -670,6 +817,7 @@ class _CreateEventPageState extends State<CreateEventPage> {
       inputFormatters: inputFormatters,
       validator: validator,
       onTap: onTap,
+      onChanged: onChanged, // ШИНЭ
       readOnly: readOnly,
       style: const TextStyle(
         color: darkBlue,
@@ -1008,6 +1156,10 @@ class _CreateEventPageState extends State<CreateEventPage> {
               endsAt: _selectedEndDate!,
               capacity: int.parse(_slotsController.text.trim()),
               imageUrl: imageUrl,
+              // ШИНЭ: хандивын данс
+              bankName: _bankNameController.text,
+              bankAccount: _bankAccountController.text,
+              bankHolder: _bankHolderController.text,
             )
           : await _events.update(
               id: existing.id,
@@ -1020,6 +1172,10 @@ class _CreateEventPageState extends State<CreateEventPage> {
               endsAt: _selectedEndDate!,
               capacity: int.parse(_slotsController.text.trim()),
               imageUrl: imageUrl,
+              // ШИНЭ: хандивын данс
+              bankName: _bankNameController.text,
+              bankAccount: _bankAccountController.text,
+              bankHolder: _bankHolderController.text,
             );
 
       if (!mounted) return;
