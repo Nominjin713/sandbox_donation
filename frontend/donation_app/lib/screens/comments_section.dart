@@ -89,9 +89,8 @@ class CommentsSectionState extends State<CommentsSection> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<bool> _ensureSignedIn() async {
@@ -209,9 +208,7 @@ class CommentsSectionState extends State<CommentsSection> {
           _comments = _comments
               .map(
                 (comment) => comment.id == parentId
-                    ? comment.copyWith(
-                        replies: [...comment.replies, created],
-                      )
+                    ? comment.copyWith(replies: [...comment.replies, created])
                     : comment,
               )
               .toList();
@@ -266,9 +263,7 @@ class CommentsSectionState extends State<CommentsSection> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text('Сэтгэгдлийг устгах уу?'),
         content: Text(
-          comment.isReply
-              ? 'Устгасан хариуг сэргээх боломжгүй.'
-              : 'Устгасан сэтгэгдлийг болон түүний хариунуудыг сэргээх боломжгүй.',
+          comment.isReply ? 'Устгасан хариуг сэргээх боломжгүй.' : 'Устгасан сэтгэгдлийг болон түүний хариунуудыг сэргээх боломжгүй.',
         ),
         actions: [
           TextButton(
@@ -578,9 +573,7 @@ class CommentsSectionState extends State<CommentsSection> {
     }
 
     return Column(
-      children: [
-        for (final comment in _comments) _commentCard(comment),
-      ],
+      children: [for (final comment in _comments) _commentCard(comment)],
     );
   }
 
@@ -605,10 +598,7 @@ class CommentsSectionState extends State<CommentsSection> {
 
           Row(
             children: [
-              _LikeButton(
-                comment: comment,
-                onTap: () => _toggleLike(comment),
-              ),
+              _LikeButton(comment: comment, onTap: () => _toggleLike(comment)),
               const SizedBox(width: 8),
               _ActionChip(
                 icon: Icons.reply_rounded,
@@ -1014,9 +1004,7 @@ class _ActionChip extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: active
-                  ? activeColor.withValues(alpha: 0.35)
-                  : brandBorder,
+              color: active ? activeColor.withValues(alpha: 0.35) : brandBorder,
             ),
           ),
           child: Row(

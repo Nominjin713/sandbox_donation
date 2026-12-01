@@ -238,9 +238,10 @@ class _ProfilePageState extends State<ProfilePage> {
   String get _name {
     final direct = _pick(['full_name', 'name', 'ner', 'display_name']);
     if (direct.isNotEmpty) return direct;
-    final joined = [_pick(['first_name', 'ovog']), _pick(['last_name'])]
-        .where((part) => part.isNotEmpty)
-        .join(' ');
+    final joined = [
+      _pick(['first_name', 'ovog']),
+      _pick(['last_name']),
+    ].where((part) => part.isNotEmpty).join(' ');
     if (joined.isNotEmpty) return joined;
     final username = _pick(['username']);
     if (username.isNotEmpty) return username;
@@ -268,9 +269,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
     setState(() => _user = {..._user, ...updated});
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Профайлыг шинэчиллээ.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Профайлыг шинэчиллээ.')));
   }
 
   Future<void> _openEvent(EventRecord event) async {
@@ -478,7 +478,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     if (_email.isNotEmpty) ...[
                       const SizedBox(height: 5),
-                      _HeaderLine(icon: Icons.mail_outline_rounded, text: _email),
+                      _HeaderLine(
+                        icon: Icons.mail_outline_rounded,
+                        text: _email,
+                      ),
                     ],
                     if (_phone.isNotEmpty) ...[
                       const SizedBox(height: 3),
@@ -486,10 +489,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ],
                     if (_birthDate.isNotEmpty) ...[
                       const SizedBox(height: 3),
-                      _HeaderLine(
-                        icon: Icons.cake_outlined,
-                        text: _birthDate,
-                      ),
+                      _HeaderLine(icon: Icons.cake_outlined, text: _birthDate),
                     ],
                   ],
                 ),
@@ -545,10 +545,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _HeaderStat(
-                  value: '${_past.length}',
-                  label: 'Оролцсон',
-                ),
+                child: _HeaderStat(value: '${_past.length}', label: 'Оролцсон'),
               ),
             ],
           ),
@@ -937,7 +934,6 @@ class _MessageBox extends StatelessWidget {
   }
 }
 
-
 // ================= ШИНЭ: ПРОФАЙЛ ЗАСАХ =================
 
 /// Нэр, утас, төрсөн огноог засах доороос гарах цонх.
@@ -1188,10 +1184,7 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
                     ),
                     child: Text(
                       _error!,
-                      style: const TextStyle(
-                        color: brandDanger,
-                        fontSize: 13,
-                      ),
+                      style: const TextStyle(color: brandDanger, fontSize: 13),
                     ),
                   ),
                 ],

@@ -1080,6 +1080,22 @@ class _DashboardEventCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                  // ШИНЭ: зургийн баруун доод буланд баталгаат шар тэмдэг
+                  Positioned(
+                    right: 11,
+                    bottom: 11,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(color: Color(0x33000000), blurRadius: 6),
+                        ],
+                      ),
+                      child: const VerifiedBadge(size: 18),
+                    ),
+                  ),
                 ],
               ),
               Padding(
@@ -1097,7 +1113,33 @@ class _DashboardEventCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 7),
+                    // ШИНЭ: зохион байгуулагч + шар баталгаат тэмдэг
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.business_rounded,
+                          size: 13,
+                          color: mutedText,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            event.organization,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: darkBlue,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        const VerifiedBadge(size: 13),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
                     Row(
                       children: [
                         const Icon(

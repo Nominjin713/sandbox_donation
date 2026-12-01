@@ -580,7 +580,11 @@ class _CreateEventPageState extends State<CreateEventPage> {
             const SizedBox(height: 14),
             const Row(
               children: [
-                Icon(Icons.verified_rounded, color: Color(0xFFF2B705), size: 18),
+                Icon(
+                  Icons.verified_rounded,
+                  color: Color(0xFFF2B705),
+                  size: 18,
+                ),
                 SizedBox(width: 7),
                 Expanded(
                   child: Text(
@@ -706,7 +710,10 @@ class _CreateEventPageState extends State<CreateEventPage> {
       decoration: BoxDecoration(
         gradient: brandHeroGradient,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1.4),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.7),
+          width: 1.4,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -741,7 +748,11 @@ class _CreateEventPageState extends State<CreateEventPage> {
           const SizedBox(height: 11),
           const Text(
             'Санаачилгаа хуваалцаж, бусдад урам зориг өгөөрэй.',
-            style: TextStyle(color: Color(0xFF2E6472), fontSize: 13, height: 1.7),
+            style: TextStyle(
+              color: Color(0xFF2E6472),
+              fontSize: 13,
+              height: 1.7,
+            ),
           ),
           const SizedBox(height: 16),
           Align(

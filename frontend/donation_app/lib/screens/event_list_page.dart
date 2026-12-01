@@ -180,8 +180,18 @@ class _EventListPageState extends State<EventListPage> {
   int? _selectedMonth;
 
   static const List<String> monthNames = [
-    '1-р сар', '2-р сар', '3-р сар', '4-р сар', '5-р сар', '6-р сар',
-    '7-р сар', '8-р сар', '9-р сар', '10-р сар', '11-р сар', '12-р сар',
+    '1-р сар',
+    '2-р сар',
+    '3-р сар',
+    '4-р сар',
+    '5-р сар',
+    '6-р сар',
+    '7-р сар',
+    '8-р сар',
+    '9-р сар',
+    '10-р сар',
+    '11-р сар',
+    '12-р сар',
   ];
 
   /// Энэ сараас эхлээд 12 сарын сонголт (он дамжина).
@@ -645,17 +655,13 @@ class _EventListPageState extends State<EventListPage> {
               final style = _CategoryStyle.of(category);
 
               // ШИНЭ: ангилал бүр өөрийн өнгөтэй, сонгоход өнгө нь хувирна
-              final accent = category == 'Бүгд'
-                  ? brandAquaDeep
-                  : style.accent;
+              final accent = category == 'Бүгд' ? brandAquaDeep : style.accent;
 
               return _CategoryChip(
                 label: category,
                 icon: category == 'Бүгд' ? Icons.apps_rounded : style.icon,
                 accent: accent,
-                pale: category == 'Бүгд'
-                    ? const Color(0xFFD6F6FC)
-                    : style.pale,
+                pale: category == 'Бүгд' ? const Color(0xFFD6F6FC) : style.pale,
                 selected: selected,
                 onTap: () {
                   setState(() => _selectedCategory = category);
@@ -1158,7 +1164,10 @@ class _EventCard extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
+                  // ШИНЭ: зохион байгуулагч + шар баталгаат тэмдэг
+                  _OrganizerRow(name: event['organization'] ?? ''),
+                  const SizedBox(height: 8),
                   _InfoRow(
                     icon: Icons.schedule_rounded,
                     text: date.time.isEmpty
@@ -1209,6 +1218,55 @@ class _EventCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ШИНЭ: арга хэмжээний зургийн булангийн баталгаат тэмдэг
+class _ImageVerifiedMark extends StatelessWidget {
+  const _ImageVerifiedMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 6)],
+      ),
+      child: const VerifiedBadge(size: 20),
+    );
+  }
+}
+
+// ШИНЭ: зохион байгуулагчийн нэр, ард нь шар баталгаат тэмдэг
+class _OrganizerRow extends StatelessWidget {
+  const _OrganizerRow({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    if (name.trim().isEmpty) return const SizedBox.shrink();
+    return Row(
+      children: [
+        const Icon(Icons.business_rounded, size: 16, color: Color(0xFF6E9AA4)),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: darkBlue,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        const VerifiedBadge(size: 15),
+      ],
     );
   }
 }
@@ -1364,6 +1422,8 @@ class _CardImage extends StatelessWidget {
               ),
             ),
           ),
+        // ШИНЭ: зургийн баруун доод буланд баталгаат шар тэмдэг
+        const Positioned(right: 12, bottom: 12, child: _ImageVerifiedMark()),
         // Бүртгүүлсэн бол
         if (isJoined)
           Positioned(
@@ -1450,7 +1510,6 @@ class _SkeletonCard extends StatelessWidget {
     );
   }
 }
-
 
 // ШИНЭ: ангиллын өнгөт chip. Сонгоход өнгө нь зөөлөн хувирна.
 class _CategoryChip extends StatelessWidget {
@@ -1580,11 +1639,7 @@ class _MonthChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 15,
-                  color: selected ? Colors.white : accent,
-                ),
+                Icon(icon, size: 15, color: selected ? Colors.white : accent),
                 const SizedBox(width: 7),
               ],
               AnimatedDefaultTextStyle(

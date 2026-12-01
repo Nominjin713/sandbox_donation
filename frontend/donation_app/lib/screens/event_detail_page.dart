@@ -627,9 +627,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
       _categoryAssets[event.category] ?? 'assets/images/vol.jpg',
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) => const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: brandGradient,
-        ),
+        decoration: BoxDecoration(gradient: brandGradient),
       ),
     );
 
@@ -640,9 +638,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
       url,
       fit: BoxFit.cover,
       webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-      loadingBuilder: (context, child, progress) => progress == null
-          ? child
-          : const ColoredBox(color: Color(0xFFD6F6FC)),
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : const ColoredBox(color: Color(0xFFD6F6FC)),
       errorBuilder: (context, error, stackTrace) => fallback,
     );
   }
@@ -712,6 +709,22 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   ),
                 ),
               ),
+              // ШИНЭ: зургийн баруун дээд буланд баталгаат шар тэмдэг
+              Positioned(
+                top: 16,
+                right: 16,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: Color(0x33000000), blurRadius: 8),
+                    ],
+                  ),
+                  child: const VerifiedBadge(size: 24),
+                ),
+              ),
               // Гарчиг, огноо, байршил
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 70, 22, 22),
@@ -731,7 +744,33 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
+                    // ШИНЭ: зохион байгуулагч + шар баталгаат тэмдэг
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.business_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            event.organization,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const VerifiedBadge(size: 16),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         const Icon(
@@ -840,9 +879,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     if (!mounted) return;
 
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Дансны дугаарыг хууллаа.'),
-                      ),
+                      const SnackBar(content: Text('Дансны дугаарыг хууллаа.')),
                     );
                   },
                 ),
@@ -874,8 +911,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
     );
   }
 
-  Widget _info(IconData icon, String label, String value,
-      {bool verified = false}) {
+  Widget _info(
+    IconData icon,
+    String label,
+    String value, {
+    bool verified = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
@@ -922,7 +963,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 }
 
-/// ШИНЭ: зохион байгуулагчийн баталгаат шар тэмдэг
+/// ШИНЭ: зохион байгуулагчийн баталгаат шар тэмдэг.
+/// Апп цэнхэр өнгөтэй тул шар дугуй дотор цагаан ✓ гаргаж ялгаатай харуулна.
 class VerifiedBadge extends StatelessWidget {
   const VerifiedBadge({super.key, this.size = 18});
 
@@ -932,10 +974,29 @@ class VerifiedBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: 'Баталгаажсан зохион байгуулагч',
-      child: Icon(
-        Icons.verified_rounded,
-        size: size,
-        color: const Color(0xFFF2B705),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFD233), Color(0xFFFFAE00)],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFFFAE00).withValues(alpha: 0.45),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Icon(
+          Icons.check_rounded,
+          size: size * 0.72,
+          color: Colors.white,
+        ),
       ),
     );
   }
