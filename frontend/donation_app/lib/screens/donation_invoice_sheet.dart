@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/event_service.dart';
 import '../theme/app_theme.dart';
@@ -63,19 +64,23 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
 
   int get _amount => parseAmount(_amountController.text);
 
-  void _prepare() {
+  Future<void> _prepare() async {
     FocusScope.of(context).unfocus();
 
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    setState(() {
-      _invoice = DonationInvoice(
-        event: widget.event,
-        amount: _amount,
-        purpose: _purposeController.text.trim(),
-        createdAt: DateTime.now(),
-      );
-    });
+    final uri = Uri.parse('https://tusul-bank-1.onrender.com/qr');
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+
+    if (!mounted) return;
+    if (opened) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('QR холбоосыг нээж чадсангүй. Дахин оролдоно уу.')),
+    );
   }
 
   void _backToForm() => setState(() => _invoice = null);
