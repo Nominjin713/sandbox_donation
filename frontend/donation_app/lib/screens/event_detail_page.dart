@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/event_service.dart';
 import 'auth_page.dart';
 import 'comments_section.dart';
+import 'donation_invoice_sheet.dart';
 import 'event_date_card.dart';
 import 'create_event_page.dart';
 import '../theme/app_theme.dart';
@@ -885,6 +886,21 @@ class _EventDetailPageState extends State<EventDetailPage> {
                 ),
               ],
             ),
+          ),
+
+          // ШИНЭ: төлбөрийн нэхэмжлэл бэлтгэх
+          const SizedBox(height: 14),
+          BrandGradientButton(
+            height: 50,
+            icon: const Icon(Icons.volunteer_activism_rounded),
+            label: 'Хандив өргөх',
+            onPressed: () => showDonationInvoiceSheet(context, event: event),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Гүйлгээний дүн, гүйлгээний утгаа бөглөөд нэхэмжлэлээ '
+            'бэлэн болгоно.',
+            style: TextStyle(fontSize: 12.5, color: Color(0xFF4F7F8B)),
           ),
         ],
       ),
