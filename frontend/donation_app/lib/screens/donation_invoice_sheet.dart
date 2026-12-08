@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'dart:convert';
 
 import '../services/event_service.dart';
+import '../services/bank3_service.dart';
 import '../theme/app_theme.dart';
 
 /// ШИНЭ: Хандивын төлбөрийн нэхэмжлэл бэлтгэх доод хуудас.
@@ -37,9 +38,13 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _purposeController = TextEditingController();
+  final _bankEmailController = TextEditingController();
+  final _bankPasswordController = TextEditingController();
 
   // Нэхэмжлэл бэлэн болсон эсэх (2-р алхам)
   DonationInvoice? _invoice;
+  Bank3Qr? _qr;
+  bool _creatingQr = false;
 
   @override
   void initState() {
@@ -52,6 +57,8 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
   void dispose() {
     _amountController.dispose();
     _purposeController.dispose();
+    _bankEmailController.dispose();
+    _bankPasswordController.dispose();
     super.dispose();
   }
 
@@ -69,18 +76,36 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
 
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final uri = Uri.parse('https://tusul-bank-1.onrender.com/qr');
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-
-    if (!mounted) return;
-    if (opened) {
-      Navigator.of(context).pop();
-      return;
+    setState(() => _creatingQr = true);
+    try {
+      final qrRequest = Bank3Service().createQr(
+        email: _bankEmailController.text,
+        password: _bankPasswordController.text,
+        amount: _amount,
+        description: _purposeController.text.trim(),
+      );
+      _bankPasswordController.clear();
+      final qr = await qrRequest;
+      if (!mounted) return;
+      setState(() {
+        _qr = qr;
+        _creatingQr = false;
+      });
+    } on Bank3Exception catch (error) {
+      _bankPasswordController.clear();
+      if (!mounted) return;
+      setState(() => _creatingQr = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } catch (_) {
+      _bankPasswordController.clear();
+      if (!mounted) return;
+      setState(() => _creatingQr = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bank3 сервертэй холбогдож чадсангүй.')),
+      );
     }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('QR холбоосыг нээж чадсангүй. Дахин оролдоно уу.')),
-    );
   }
 
   void _backToForm() => setState(() => _invoice = null);
@@ -157,7 +182,7 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _invoice == null
+                              _qr == null
                                   ? 'Гүйлгээний мэдээллээ бөглөнө үү'
                                   : 'Нэхэмжлэл бэлэн боллоо',
                               style: const TextStyle(
@@ -177,7 +202,7 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  if (_invoice == null) _buildForm() else _buildInvoice(),
+                  if (_qr != null) _buildQr() else _buildForm(),
                 ],
               ),
             ),
@@ -281,14 +306,103 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
             'зөв бүртгэгдэнэ.',
             style: TextStyle(fontSize: 12.5, color: brandInkSoft, height: 1.5),
           ),
+          const SizedBox(height: 18),
+          const _FieldLabel(
+            icon: Icons.account_balance_rounded,
+            text: 'Bank3 нэвтрэх мэдээлэл',
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _bankEmailController,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.username],
+            decoration: _inputDecoration(hint: 'Bank3 имэйл'),
+            validator: (value) => (value ?? '').trim().contains('@')
+                ? null
+                : 'Bank3 имэйлээ зөв оруулна уу.',
+          ),
+          const SizedBox(height: 10),
+          TextFormField(
+            controller: _bankPasswordController,
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+            decoration: _inputDecoration(hint: 'Bank3 нууц үг'),
+            validator: (value) => (value ?? '').isNotEmpty
+                ? null
+                : 'Bank3 нууц үгээ оруулна уу.',
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Нууц үгийг Bank3 руу SHA-256 хэлбэрээр илгээнэ. Аппд хадгалахгүй.',
+            style: TextStyle(fontSize: 12, color: brandInkSoft, height: 1.4),
+          ),
           const SizedBox(height: 20),
           BrandGradientButton(
-            onPressed: _prepare,
-            icon: const Icon(Icons.receipt_long_rounded),
+            onPressed: _creatingQr ? null : _prepare,
+            icon: _creatingQr
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.qr_code_rounded),
             label: 'Нэхэмжлэл бэлтгэх',
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildQr() {
+    final qr = _qr!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        const Text(
+          'QR нэхэмжлэл бэлэн боллоо',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: brandInk),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: brandBorder),
+          ),
+          child: Image.memory(
+            base64Decode(qr.imageBase64),
+            width: 240,
+            height: 240,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const SizedBox(
+              width: 240,
+              height: 240,
+              child: Center(child: Text('QR зургийг уншиж чадсангүй.')),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SelectableText(qr.text, textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        BrandGradientButton(
+          onPressed: () => _copy(qr.text, 'QR утгыг хууллаа.'),
+          icon: const Icon(Icons.copy_rounded),
+          label: 'QR утгыг хуулах',
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: () => setState(() {
+            _qr = null;
+            _bankPasswordController.clear();
+          }),
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Шинэ QR үүсгэх'),
+        ),
+      ],
     );
   }
 

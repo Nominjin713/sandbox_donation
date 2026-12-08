@@ -34,12 +34,12 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  crypto: ^3.0.6
   http: ^1.2.0
   image_picker: ^1.1.2
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
   shared_preferences: ^2.5.6
-  url_launcher: ^6.3.3
   # ШИНЭ: Supabase Auth (бүртгэл, нэвтрэлт, OTP, OAuth)
   supabase_flutter: ^2.8.0
 
