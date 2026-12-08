@@ -39,7 +39,9 @@ class EventRecord {
       // ШИНЭ: хандивын данс
       bankName = _cleanText(data['bank_name']),
       bankAccount = _cleanText(data['bank_account']),
-      bankHolder = _cleanText(data['bank_holder']);
+      bankHolder = _cleanText(data['bank_holder']),
+      // ШИНЭ: зохион байгуулагч хувь хүн үү, байгууллага уу
+      organizerType = _cleanText(data['organizer_type']);
 
   final String id, title, description, organization, category, location, status;
   final DateTime startsAt, endsAt;
@@ -51,6 +53,11 @@ class EventRecord {
 
   // ШИНЭ: хандивын дансны мэдээлэл (оруулаагүй бол хоосон мөр)
   final String bankName, bankAccount, bankHolder;
+
+  // ШИНЭ: 'organization', 'individual', эсвэл '' (эзэмшигч тодорхойгүй хуучин мөр)
+  final String organizerType;
+
+  bool get isOrganizerVerified => organizerType == 'organization';
 
   // ШИНЭ: зураг байгаа эсэхийг шалгах туслах getter
   bool get hasImage => imageUrl != null;
@@ -88,6 +95,8 @@ class EventRecord {
     'bankName': bankName,
     'bankAccount': bankAccount,
     'bankHolder': bankHolder,
+    // ШИНЭ
+    'organizerType': organizerType,
   };
 }
 

@@ -1130,6 +1130,7 @@ class _EventCard extends StatelessWidget {
       day: date.day,
       month: date.month,
       isJoined: isJoined,
+      accountType: event['organizerType'] ?? '', // ШИНЭ
     );
 
     return Material(
@@ -1166,7 +1167,10 @@ class _EventCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   // ШИНЭ: зохион байгуулагч + шар баталгаат тэмдэг
-                  _OrganizerRow(name: event['organization'] ?? ''),
+                  _OrganizerRow(
+                    name: event['organization'] ?? '',
+                    accountType: event['organizerType'] ?? '', // ШИНЭ
+                  ),
                   const SizedBox(height: 8),
                   _InfoRow(
                     icon: Icons.schedule_rounded,
@@ -1224,7 +1228,9 @@ class _EventCard extends StatelessWidget {
 
 // ШИНЭ: арга хэмжээний зургийн булангийн баталгаат тэмдэг
 class _ImageVerifiedMark extends StatelessWidget {
-  const _ImageVerifiedMark();
+  const _ImageVerifiedMark({required this.accountType});
+
+  final String accountType;
 
   @override
   Widget build(BuildContext context) {
@@ -1235,14 +1241,16 @@ class _ImageVerifiedMark extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 6)],
       ),
-      child: const VerifiedBadge(size: 20),
+      child: AccountBadge(accountType: accountType, size: 20),
     );
   }
 }
 
 // ШИНЭ: зохион байгуулагчийн нэр, ард нь шар баталгаат тэмдэг
 class _OrganizerRow extends StatelessWidget {
-  const _OrganizerRow({required this.name});
+  const _OrganizerRow({required this.name, this.accountType = ''});
+
+  final String accountType;
   final String name;
 
   @override
@@ -1265,7 +1273,7 @@ class _OrganizerRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-        const VerifiedBadge(size: 15),
+        AccountBadge(accountType: accountType, size: 15),
       ],
     );
   }
@@ -1304,11 +1312,13 @@ class _CardImage extends StatelessWidget {
     required this.day,
     required this.month,
     required this.isJoined,
+    this.accountType = '', // ШИНЭ: байгууллага/хувь хүн
   });
   final String imageUrl;
   final _CategoryStyle style;
   final String category, day, month;
   final bool isJoined;
+  final String accountType;
 
   // Ангиллын зураг (эвент зураггүй үед)
   Widget _categoryImage() => Image.asset(
@@ -1422,8 +1432,13 @@ class _CardImage extends StatelessWidget {
               ),
             ),
           ),
-        // ШИНЭ: зургийн баруун доод буланд баталгаат шар тэмдэг
-        const Positioned(right: 12, bottom: 12, child: _ImageVerifiedMark()),
+        // ШИНЭ: зургийн баруун доод буланд бүртгэлийн төрлийн тэмдэг
+        if (accountType.isNotEmpty)
+          Positioned(
+            right: 12,
+            bottom: 12,
+            child: _ImageVerifiedMark(accountType: accountType),
+          ),
         // Бүртгүүлсэн бол
         if (isJoined)
           Positioned(

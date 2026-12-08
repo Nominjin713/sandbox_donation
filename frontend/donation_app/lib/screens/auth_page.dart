@@ -25,6 +25,13 @@ class _AuthPageState extends State<AuthPage> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   final _code = TextEditingController();
+
+  // ШИНЭ: байгууллагаар бүртгүүлэх талбарууд
+  final _orgName = TextEditingController();
+  final _registryNumber = TextEditingController();
+  final _orgDescription = TextEditingController();
+  String _accountType = accountIndividual;
+
   bool _verifying = false;
   String? _notice;
 
@@ -38,7 +45,16 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   void dispose() {
-    for (final controller in [_name, _email, _password, _confirm, _code]) {
+    for (final controller in [
+      _name,
+      _email,
+      _password,
+      _confirm,
+      _code,
+      _orgName, // ШИНЭ
+      _registryNumber,
+      _orgDescription,
+    ]) {
       controller.dispose();
     }
 
@@ -68,6 +84,11 @@ class _AuthPageState extends State<AuthPage> {
               name: _name.text.trim(),
               email: _email.text.trim(),
               password: _password.text,
+              // ШИНЭ: байгууллагаар бүртгүүлбэл хүсэлт admin руу очно
+              accountType: _accountType,
+              orgName: _orgName.text,
+              registryNumber: _registryNumber.text,
+              orgDescription: _orgDescription.text,
             )
           : await _authService.login(
               email: _email.text.trim(),
@@ -369,6 +390,12 @@ class _AuthPageState extends State<AuthPage> {
                 ),
               ] else ...[
                 if (_register) ...[
+                  // ШИНЭ: хувь хүн / байгууллага сонголт
+                  _fieldLabel('Бүртгэлийн төрөл'),
+                  const SizedBox(height: 8),
+                  _accountTypePicker(),
+                  const SizedBox(height: 17),
+
                   _fieldLabel('Таны нэр'),
                   const SizedBox(height: 8),
                   TextFormField(
@@ -387,28 +414,108 @@ class _AuthPageState extends State<AuthPage> {
                         : null,
                   ),
                   const SizedBox(height: 17),
+
+                  // ШИНЭ: байгууллагаар бүртгүүлэх нэмэлт талбарууд
+                  if (_accountType == accountOrganization) ...[
+                    _fieldLabel('Байгууллагын нэр'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _orgName,
+                      enabled: !_busy,
+                      maxLength: 200,
+                      textInputAction: TextInputAction.next,
+                      decoration: _decoration(
+                        hint: 'Байгууллагын албан ёсны нэр',
+                        icon: Icons.business_rounded,
+                      ).copyWith(counterText: ''),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Байгууллагын нэрээ оруулна уу.'
+                          : null,
+                    ),
+                    const SizedBox(height: 17),
+
+                    _fieldLabel('Улсын бүртгэлийн дугаар'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _registryNumber,
+                      enabled: !_busy,
+                      maxLength: 20,
+                      textInputAction: TextInputAction.next,
+                      decoration: _decoration(
+                        hint: 'Жишээ: 1234567',
+                        icon: Icons.badge_outlined,
+                      ).copyWith(counterText: ''),
+                      validator: (value) {
+                        final text = (value ?? '').trim();
+                        if (text.isEmpty) {
+                          return 'Бүртгэлийн дугаараа оруулна уу.';
+                        }
+                        if (!RegExp(r'^[A-Za-z0-9]{1,20}$').hasMatch(text)) {
+                          return '20 хүртэл үсэг, тоо байна.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 17),
+
+                    _fieldLabel('Үйл ажиллагааны тайлбар'),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _orgDescription,
+                      enabled: !_busy,
+                      maxLength: 2000,
+                      maxLines: 3,
+                      textInputAction: TextInputAction.newline,
+                      decoration: _decoration(
+                        hint: 'Юу хийдэг байгууллага вэ?',
+                        icon: Icons.description_outlined,
+                      ).copyWith(counterText: ''),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Товч тайлбар оруулна уу.'
+                          : null,
+                    ),
+                    const SizedBox(height: 10),
+                    _organizationNotice(),
+                    const SizedBox(height: 17),
+                  ],
                 ],
 
-                _fieldLabel('Имэйл хаяг'),
+                // ШИНЭ: нэвтрэхэд имэйлийн оронд админы нэр ('admin') болно
+                _fieldLabel(_register ? 'Имэйл хаяг' : 'Имэйл эсвэл нэр'),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _email,
                   enabled: !_busy,
-                  keyboardType: TextInputType.emailAddress,
+                  keyboardType: _register
+                      ? TextInputType.emailAddress
+                      : TextInputType.text,
                   textInputAction: TextInputAction.next,
                   autocorrect: false,
                   enableSuggestions: false,
                   autofillHints: const [AutofillHints.email],
                   decoration: _decoration(
-                    hint: 'example@email.com',
+                    hint: _register ? 'example@email.com' : 'example@email.com',
                     icon: Icons.mail_outline_rounded,
                   ),
                   validator: (value) {
-                    if (value == null ||
-                        value.trim().length > 254 ||
-                        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                            .hasMatch(value.trim())) {
-                      return 'Зөв имэйл хаяг оруулна уу.';
+                    final text = (value ?? '').trim();
+                    if (text.isEmpty || text.length > 254) {
+                      return _register
+                          ? 'Зөв имэйл хаяг оруулна уу.'
+                          : 'Имэйл эсвэл нэрээ оруулна уу.';
+                    }
+
+                    final isEmail = RegExp(
+                      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                    ).hasMatch(text);
+
+                    // Бүртгүүлэхэд зөвхөн имэйл. Нэвтрэхэд нэр ч болно.
+                    if (isEmail) return null;
+                    if (_register) return 'Зөв имэйл хаяг оруулна уу.';
+                    if (!RegExp(r'^[A-Za-z0-9._-]{3,150}$').hasMatch(text)) {
+                      return 'Зөв имэйл эсвэл нэр оруулна уу.';
                     }
                     return null;
                   },
@@ -691,6 +798,98 @@ class _AuthPageState extends State<AuthPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  // ШИНЭ: хувь хүн / байгууллага сонгох хэсэг
+  Widget _accountTypePicker() {
+    return Row(
+      children: [
+        Expanded(
+          child: _typeOption(
+            type: accountIndividual,
+            icon: Icons.person_rounded,
+            label: 'Хувь хүн',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _typeOption(
+            type: accountOrganization,
+            icon: Icons.business_rounded,
+            label: 'Байгууллага',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _typeOption({
+    required String type,
+    required IconData icon,
+    required String label,
+  }) {
+    final selected = _accountType == type;
+
+    return Material(
+      color: selected ? brandAquaDeep : brandAquaSoft,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: _busy ? null : () => setState(() => _accountType = type),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            children: [
+              Icon(
+                icon,
+                size: 22,
+                color: selected ? Colors.white : brandAquaDeep,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? Colors.white : authDarkBlue,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ШИНЭ: байгууллагын хүсэлт admin-аар баталгаажихыг мэдэгдэнэ
+  Widget _organizationNotice() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: brandYellowSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFF0DCA5)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, size: 19, color: brandYellowDeep),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Байгууллагын хүсэлт админ руу илгээгдэнэ. Зөвшөөрөгдөх хүртэл '
+              'та аппыг хувь хүний эрхээр бүрэн ашиглана.',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.5,
+                color: Color(0xFF7A5B00),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

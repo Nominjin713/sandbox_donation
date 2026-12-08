@@ -39,6 +39,8 @@ dependencies:
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
   shared_preferences: ^2.5.6
+  # ШИНЭ: Supabase Auth (бүртгэл, нэвтрэлт, OTP, OAuth)
+  supabase_flutter: ^2.8.0
 
 dev_dependencies:
   flutter_test:

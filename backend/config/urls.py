@@ -1,5 +1,6 @@
 from django.urls import path
 from accounts import views
+from events import views as event_views  # ШИНЭ: админы үйл ажиллагааны жагсаалт
 from django.urls import path, include
 from django.conf import settings                    # ШИНЭ
 from django.conf.urls.static import static          # ШИНЭ
@@ -19,6 +20,11 @@ def api_index(request):
         ('POST', '/auth/logout', 'Гарах'),
         ('POST', '/auth/verify-email', 'Имэйл баталгаажуулах'),
         ('POST', '/auth/resend-verification', 'Баталгаажуулах код дахин илгээх'),
+        ('POST', '/auth/organization-request', 'Байгууллага болох хүсэлт илгээх'),
+        ('GET', '/admin-api/organization-requests?status=', 'Байгууллагын хүсэлтүүд (админ)'),
+        ('POST', '/admin-api/organization-requests/review', 'Хүсэлт зөвшөөрөх/татгалзах (админ)'),
+        ('GET', '/admin-api/users?type=', 'Хэрэглэгч/байгууллагын жагсаалт (админ)'),
+        ('GET', '/admin-api/events?state=', 'Үйл ажиллагааны жагсаалт (админ)'),
         ('GET', '/events/?year=&month=', 'Арга хэмжээний жагсаалт (он/сараар шүүнэ)'),
         ('POST', '/events/create', 'Арга хэмжээ үүсгэх'),
         ('POST', '/events/upload-image/', 'Зураг upload хийх'),
@@ -65,6 +71,13 @@ urlpatterns = [
     path('auth/logout', views.logout),
     path('auth/verify-email', views.verify),
     path('auth/resend-verification', views.resend_verification),
+    # ШИНЭ: байгууллага болох хүсэлт (нэвтэрсэн хэрэглэгч)
+    path('auth/organization-request', views.organization_apply),
+    # ШИНЭ: байгууллагын хүсэлтийн admin endpoint-үүд
+    path('admin-api/organization-requests', views.organization_requests),
+    path('admin-api/organization-requests/review', views.review_organization),
+    path('admin-api/users', views.admin_users),
+    path('admin-api/events', event_views.admin_events),
     path("events/", include("events.urls")),
 ]
 

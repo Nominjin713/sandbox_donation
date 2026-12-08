@@ -14,7 +14,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 import json
 import os
 import urllib.request
-from .models import AuthToken, User
+from .models import AuthToken, OrganizationRequest, User
 
 logger = logging.getLogger(__name__)
 
@@ -219,7 +219,13 @@ def reset_password(*, email, code, password):
 
 # --------------------------------------------------------- register and login
 
-def register_user(*, name, email, password):
+def register_user(*, name, email, password, organization=None):
+    """Хэрэглэгч бүртгэнэ.
+
+    `organization` нь {'org_name', 'registry_number', 'description'} байвал
+    байгууллага болох хүсэлтийг давхар үүсгэнэ. Хэрэглэгч нь бүртгэл дээрээ
+    байгууллага болохгүй — admin зөвшөөрөх хүртэл хувь хүн хэвээр байна.
+    """
     email = email.strip().lower()
     name = name.strip()
 
@@ -242,6 +248,19 @@ def register_user(*, name, email, password):
         with transaction.atomic():
             user.set_password(password)
             user.save()
+
+            # ШИНЭ: байгууллагын хүсэлт. Дахин бүртгүүлсэн (баталгаажаагүй)
+            # хэрэглэгчийн хуучин хүлээгдэж буй хүсэлтийг шинэчилнэ.
+            if organization:
+                OrganizationRequest.objects.update_or_create(
+                    user=user,
+                    status=OrganizationRequest.PENDING,
+                    defaults={
+                        'org_name': organization['org_name'],
+                        'registry_number': organization['registry_number'],
+                        'description': organization.get('description', ''),
+                    },
+                )
     except IntegrityError:
         if User.objects.filter(email__iexact=email).exists():
             raise EmailAlreadyRegistered from None
@@ -256,14 +275,54 @@ def register_user(*, name, email, password):
 
 def login_user(*, request, email, password):
     email = email.strip()
-    existing_user = User.objects.filter(email__iexact=email).first()
+    # ШИНЭ: имэйлээр олдохгүй бол хэрэглэгчийн нэрээр хайна (admin нэвтрэх).
+    existing_user = (
+        User.objects.filter(email__iexact=email).first()
+        or User.objects.filter(username__iexact=email).first()
+    )
     user = authenticate(
         request,
         username=existing_user.username if existing_user else email,
         password=password,
     )
     if user is None:
-        return None 
-    if not user.email_verified:
+        return None
+    # ШИНЭ: админ (is_staff) имэйл баталгаажуулалтгүйгээр нэвтэрнэ. Django-гийн
+    # createsuperuser-ээр үүсгэсэн данс ч frontend рүү шууд орох боломжтой.
+    if not user.email_verified and not user.is_staff:
         raise VerificationRequired
     return user, create_session(user)
+
+# ШИНЭ: хэрэглэгчийн байгууллагын төлөв. Flutter тал үүгээр тэмдэг сонгоно.
+def organization_state(user):
+    if user.account_type == User.ORGANIZATION:
+        return User.ORGANIZATION, OrganizationRequest.APPROVED
+
+    latest = user.organization_requests.first()
+    if latest is None:
+        return User.INDIVIDUAL, ''
+    return User.INDIVIDUAL, latest.status
+
+
+# ШИНЭ: admin хүсэлтийг шийднэ. Зөвшөөрвөл хэрэглэгч байгууллага болно.
+def review_organization_request(*, application, reviewer, approve, note=''):
+    if application.status != OrganizationRequest.PENDING:
+        raise ValueError('Энэ хүсэлт аль хэдийн шийдэгдсэн байна.')
+
+    with transaction.atomic():
+        application.status = (
+            OrganizationRequest.APPROVED if approve else OrganizationRequest.REJECTED
+        )
+        application.review_note = (note or '').strip()[:2000]
+        application.reviewed_by = reviewer
+        application.reviewed_at = timezone.now()
+        application.save(update_fields=[
+            'status', 'review_note', 'reviewed_by', 'reviewed_at',
+        ])
+
+        if approve:
+            applicant = application.user
+            applicant.account_type = User.ORGANIZATION
+            applicant.save(update_fields=['account_type'])
+
+    return application

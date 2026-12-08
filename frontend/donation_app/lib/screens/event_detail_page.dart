@@ -121,6 +121,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
           ),
         ),
       );
+
+      // ШИНЭ: бүртгүүлсний дараа хандивын нэхэмжлэлийг шууд нээнэ
+      if (!cancel && result.hasBankAccount) {
+        await showDonationInvoiceSheet(context, event: result);
+      }
     } on AuthException catch (error) {
       if (!mounted) return;
 
@@ -335,7 +340,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           Icons.business_rounded,
                           'Зохион байгуулагч',
                           event.organization,
-                          verified: true, // ШИНЭ: шар баталгаат тэмдэг
+                          // ШИНЭ: байгууллага/хувь хүн тэмдэг
+                          accountType: event.organizerType,
                         ),
 
                         _info(
@@ -347,11 +353,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     ),
                   ),
 
-                  // ШИНЭ: хандив хүлээн авах данс
-                  if (event.hasBankAccount) ...[
-                    const SizedBox(height: 16),
-                    _buildBankCard(event),
-                  ],
+                  // ШИНЭ: хандив хүлээн авах данс + төлбөрийн нэхэмжлэл
+                  const SizedBox(height: 16),
+                  _buildBankCard(event),
 
                   const SizedBox(height: 16),
 
@@ -710,22 +714,27 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   ),
                 ),
               ),
-              // ШИНЭ: зургийн баруун дээд буланд баталгаат шар тэмдэг
-              Positioned(
-                top: 16,
-                right: 16,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(color: Color(0x33000000), blurRadius: 8),
-                    ],
+              // ШИНЭ: зургийн баруун дээд буланд бүртгэлийн төрлийн тэмдэг.
+              // Эзэмшигч нь тодорхойгүй бол тэмдэг огт харуулахгүй.
+              if (event.organizerType.isNotEmpty)
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: Color(0x33000000), blurRadius: 8),
+                      ],
+                    ),
+                    child: AccountBadge(
+                      accountType: event.organizerType,
+                      size: 24,
+                    ),
                   ),
-                  child: const VerifiedBadge(size: 24),
                 ),
-              ),
               // Гарчиг, огноо, байршил
               Padding(
                 padding: const EdgeInsets.fromLTRB(22, 70, 22, 22),
@@ -768,7 +777,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                           ),
                         ),
                         const SizedBox(width: 5),
-                        const VerifiedBadge(size: 16),
+                        AccountBadge(
+                          accountType: event.organizerType,
+                          size: 16,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -829,9 +841,54 @@ class _EventDetailPageState extends State<EventDetailPage> {
         children: [
           const _SectionTitle(
             icon: Icons.volunteer_activism_outlined,
-            title: 'Хандив хүлээн авах данс',
+            title: 'Хандив өргөх',
           ),
           const SizedBox(height: 14),
+
+          // ШИНЭ: данс оруулаагүй бол шалтгааныг нь тодорхой харуулна
+          if (!event.hasBankAccount) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF5D6),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFF0DCA5)),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 20,
+                    color: Color(0xFFD99A00),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Зохион байгуулагч хандив хүлээн авах данс оруулаагүй '
+                      'байна. Данс нэмэгдсэний дараа нэхэмжлэл бэлтгэх '
+                      'боломжтой болно.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.5,
+                        color: Color(0xFF7A5B00),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            const BrandGradientButton(
+              height: 50,
+              onPressed: null,
+              icon: Icon(Icons.volunteer_activism_rounded),
+              label: 'Хандив өргөх',
+            ),
+          ],
+
+          if (event.hasBankAccount) ...[
           if (event.bankName.isNotEmpty)
             _info(Icons.account_balance_rounded, 'Банк', event.bankName),
           if (event.bankHolder.isNotEmpty)
@@ -902,6 +959,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
             'бэлэн болгоно.',
             style: TextStyle(fontSize: 12.5, color: Color(0xFF4F7F8B)),
           ),
+          ],
         ],
       ),
     );
@@ -931,7 +989,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     IconData icon,
     String label,
     String value, {
-    bool verified = false,
+    String accountType = '',
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 9),
@@ -964,9 +1022,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         ),
                       ),
                     ),
-                    if (verified) ...[
+                    if (accountType.isNotEmpty) ...[
                       const SizedBox(width: 6),
-                      const VerifiedBadge(),
+                      AccountBadge(accountType: accountType),
                     ],
                   ],
                 ),
@@ -981,6 +1039,63 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
 /// ШИНЭ: зохион байгуулагчийн баталгаат шар тэмдэг.
 /// Апп цэнхэр өнгөтэй тул шар дугуй дотор цагаан ✓ гаргаж ялгаатай харуулна.
+/// ШИНЭ: бүртгэлийн төрлөөр тэмдэг сонгоно.
+///
+/// Байгууллага (admin зөвшөөрсөн) — шар баталгаат тэмдэг.
+/// Хувь хүн — цэнхэр хүний тэмдэг.
+/// Эзэмшигч нь тодорхойгүй хуучин мөрүүд дээр тэмдэг огт харуулахгүй.
+class AccountBadge extends StatelessWidget {
+  const AccountBadge({super.key, required this.accountType, this.size = 18});
+
+  final String accountType;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    if (accountType == 'organization') return VerifiedBadge(size: size);
+    if (accountType == 'individual') return IndividualBadge(size: size);
+    return const SizedBox.shrink();
+  }
+}
+
+/// ШИНЭ: хувь хүний тэмдэг
+class IndividualBadge extends StatelessWidget {
+  const IndividualBadge({super.key, this.size = 18});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Хувь хүн',
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF7FE6F2), Color(0xFF0C92AC)],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0C92AC).withValues(alpha: 0.35),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
+        child: Icon(
+          Icons.person_rounded,
+          size: size * 0.68,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
 class VerifiedBadge extends StatelessWidget {
   const VerifiedBadge({super.key, this.size = 18});
 
@@ -989,7 +1104,7 @@ class VerifiedBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: 'Баталгаажсан зохион байгуулагч',
+      message: 'Баталгаажсан байгууллага',
       child: Container(
         width: size,
         height: size,

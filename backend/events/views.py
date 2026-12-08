@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from accounts.authentication import get_session
+from accounts.views import admin_session  # ШИНЭ: админы эрх шалгах
 
 from .models import CommentLike, Event, EventComment, EventRegistration
 from .services import EventAlreadyExists, RegistrationUnavailable, create_event, register_participant, cancel_participation
@@ -73,6 +74,9 @@ def event_data(event, user=None):
     data['is_owner'] = bool(
         user and event.baiguullagiindugaar.owner_id == user.pk
     )
+    # ШИНЭ: зохион байгуулагч хувь хүн үү, байгууллага уу (тэмдэг ялгахад)
+    owner = event.baiguullagiindugaar.owner
+    data['organizer_type'] = owner.account_type if owner else ''
     return data
 
 
@@ -80,7 +84,9 @@ def event_query(request, token=None):
     if token is None:
         token = get_session(request)
     joined = Exists(EventRegistration.objects.filter(event=OuterRef('pk'), user=token.user, status_id='registered')) if token else Value(False, output_field=BooleanField())
-    return Event.objects.annotate(participant_count=Count('registrations', filter=Q(registrations__status_id='registered')), is_joined=joined)
+    # ШИНЭ: organizer_type уншихад эзэмшигч бүрт нэмэлт query явуулахгүйн тулд
+    # зохион байгуулагч болон түүний эзэмшигчийг урьдчилж авна.
+    return Event.objects.select_related('baiguullagiindugaar__owner').annotate(participant_count=Count('registrations', filter=Q(registrations__status_id='registered')), is_joined=joined)
 
 
 # ШИНЭ: файлын эхний байтуудаар зургийн төрлийг шалгана
@@ -639,3 +645,55 @@ def comment_like(request, event_id, comment_id):
     else:
         like.delete()
     return JsonResponse({'comment': comment_data(comment, token.user)})
+
+
+# ШИНЭ: admin — үйл ажиллагааны жагсаалт.
+# ?state=active (дуусаагүй) | finished (дууссан) | all
+def admin_events(request):
+    if request.method != 'GET':
+        response = JsonResponse({'message': 'GET хүсэлт илгээнэ үү.'}, status=405)
+        response['Allow'] = 'GET'
+        return response
+
+    _, denied = admin_session(request)
+    if denied:
+        return denied
+
+    state = request.GET.get('state', 'all')
+    now = timezone.now()
+    events = (
+        Event.objects
+        .select_related('baiguullagiindugaar__owner')
+        .annotate(participant_count=Count(
+            'registrations', filter=Q(registrations__status_id='registered'),
+        ))
+    )
+
+    if state == 'active':
+        events = events.filter(duusah_ognoo__gt=now)
+    elif state == 'finished':
+        events = events.filter(duusah_ognoo__lte=now)
+    elif state != 'all':
+        return JsonResponse({'message': 'Төлөв буруу байна.'}, status=400)
+
+    rows = []
+    for item in events.order_by('-ehleh_ognoo')[:500]:
+        owner = item.baiguullagiindugaar.owner
+        rows.append({
+            'id': item.pk,
+            'title': item.garchig,
+            'organization': item.baiguullagiindugaar_id,
+            'organization_name': item.baiguullagiindugaar.name,
+            'organizer_type': owner.account_type if owner else '',
+            'organizer_email': owner.email if owner else '',
+            'category': item.angilaliindugaar_id,
+            'status': item.tulwiindugaar_id,
+            'location': item.bairshil,
+            'starts_at': item.ehleh_ognoo.isoformat(),
+            'ends_at': item.duusah_ognoo.isoformat(),
+            'capacity': item.oroltsohchdiin_too,
+            'participant_count': item.participant_count,
+            'is_finished': item.duusah_ognoo <= now,
+        })
+
+    return JsonResponse({'events': rows})

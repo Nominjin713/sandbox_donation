@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'screens/home_page.dart';
 import 'services/auth_service.dart';
+import 'services/supabase_config.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // ШИНЭ: Supabase тохируулсан бол эхлүүлнэ (тохируулаагүй бол алгасна)
+  await SupabaseConfig.initialize();
   final authService = AuthService();
   await authService.restoreSession();
   runApp(VolunteerApp(authService: authService));

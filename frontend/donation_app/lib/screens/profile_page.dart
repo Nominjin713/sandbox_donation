@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/event_service.dart';
 
+import 'admin_page.dart';
 import 'event_detail_page.dart';
 import '../theme/app_theme.dart';
 
@@ -204,6 +205,11 @@ class _ProfilePageState extends State<ProfilePage> {
       final mine = await _service.mine();
       if (!mounted) return;
       final dynamic raw = me is Map && me['user'] is Map ? me['user'] : me;
+      // ШИНЭ: админ зөвшөөрсний дараа төрөл шууд шинэчлэгдэнэ
+      if (raw is Map) {
+        await _api.applyUserData(Map<String, dynamic>.from(raw));
+      }
+      if (!mounted) return;
       setState(() {
         _user = raw is Map ? Map<String, dynamic>.from(raw) : {};
         _upcoming = mine.upcoming;
@@ -229,6 +235,25 @@ class _ProfilePageState extends State<ProfilePage> {
       if (value is String && value.trim().isNotEmpty) return value.trim();
     }
     return '';
+  }
+
+  // ШИНЭ: серверээс ирсэн шинэ утгыг эхэнд нь, session-ийг нөөцөд нь авна
+  String get _accountType {
+    final value = _user['account_type'];
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+    return _api.currentSession?.accountType ?? accountIndividual;
+  }
+
+  String get _organizationStatus {
+    final value = _user['organization_status'];
+    if (value is String) return value.trim();
+    return _api.currentSession?.organizationStatus ?? '';
+  }
+
+  bool get _isAdmin {
+    final value = _user['is_admin'];
+    if (value is bool) return value;
+    return _api.currentSession?.isAdmin ?? false;
   }
 
   String get _email => _pick(['email', 'imeil', 'mail']);
@@ -362,6 +387,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
     return [
       _buildHeader(),
+      // ШИНЭ: бүртгэлийн төрөл ба админы хэсэг
+      ..._buildAccountSection(),
       const SizedBox(height: 26),
       const Text(
         'Миний үйл ажиллагаа',
@@ -415,6 +442,73 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // Нүүр хуудасны hero-той ижил нил ягаан карт
+  // ШИНЭ: бүртгэлийн төрөл, байгууллагын хүсэлтийн төлөв, админы товч
+  List<Widget> _buildAccountSection() {
+    if (_api.currentSession == null) return const [];
+
+    final widgets = <Widget>[const SizedBox(height: 14)];
+
+    if (_accountType == accountOrganization) {
+      widgets.add(
+        const _AccountNote(
+          icon: Icons.verified_rounded,
+          color: brandYellowDeep,
+          background: brandYellowSoft,
+          title: 'Баталгаажсан байгууллага',
+          text: 'Таны үйл ажиллагаан дээр шар баталгаат тэмдэг харагдана.',
+        ),
+      );
+    } else if (_organizationStatus == orgStatusPending) {
+      widgets.add(
+        const _AccountNote(
+          icon: Icons.hourglass_top_rounded,
+          color: brandYellowDeep,
+          background: brandYellowSoft,
+          title: 'Байгууллагын хүсэлт хүлээгдэж байна',
+          text: 'Админ хянаж байна. Одоогоор хувь хүний эрхээр ашиглана.',
+        ),
+      );
+    } else {
+      widgets.add(
+        const _AccountNote(
+          icon: Icons.person_rounded,
+          color: brandAquaDeep,
+          background: brandAquaSoft,
+          title: 'Хувь хүн',
+          text: 'Та хувь хүний бүртгэлтэй байна.',
+        ),
+      );
+    }
+
+    if (_isAdmin) {
+      widgets
+        ..add(const SizedBox(height: 10))
+        ..add(
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => AdminPage(authService: _api),
+                ),
+              ),
+              icon: const Icon(Icons.admin_panel_settings_rounded, size: 20),
+              label: const Text('Админы самбар'),
+              style: FilledButton.styleFrom(
+                backgroundColor: brandAquaDeep,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+        );
+    }
+
+    return widgets;
+  }
+
   Widget _buildHeader() {
     final name = _name;
     final initial = _initialOf(name);
@@ -466,15 +560,24 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: brandInk,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    // ШИНЭ: нэрний ард бүртгэлийн төрлийн тэмдэг
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: brandInk,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        AccountBadge(accountType: _accountType, size: 19),
+                      ],
                     ),
                     if (_email.isNotEmpty) ...[
                       const SizedBox(height: 5),
@@ -1236,4 +1339,63 @@ class _ProfileEditSheetState extends State<ProfileEditSheet> {
       borderSide: const BorderSide(color: brandAquaDeep, width: 1.6),
     ),
   );
+}
+
+
+// ШИНЭ: профайл дээрх бүртгэлийн төрлийн мэдэгдэл
+class _AccountNote extends StatelessWidget {
+  const _AccountNote({
+    required this.icon,
+    required this.color,
+    required this.background,
+    required this.title,
+    required this.text,
+  });
+
+  final IconData icon;
+  final Color color, background;
+  final String title, text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 21, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.5,
+                    color: brandInkSoft,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
