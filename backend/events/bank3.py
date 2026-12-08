@@ -1,12 +1,14 @@
 """Server-side proxy for creating Bank3 QR invoices."""
 import json
 import re
+from uuid import uuid4
 from decimal import Decimal, InvalidOperation
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from django.core.exceptions import RequestDataTooBig, ValidationError
 from django.core.validators import validate_email
+from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -15,6 +17,7 @@ from accounts.authentication import get_session
 
 
 BANK3_BASE_URL = 'https://tusul-bank.onrender.com'
+INVOICE_TTL_SECONDS = 30 * 60
 
 
 class Bank3Error(Exception):
@@ -67,7 +70,8 @@ def _first_data(payload, fallback):
 @never_cache
 @require_POST
 def create_bank3_qr(request):
-    if get_session(request) is None:
+    user_session = get_session(request)
+    if user_session is None:
         return JsonResponse({'message': 'Нэвтэрч орно уу.'}, status=401)
 
     try:
@@ -133,8 +137,65 @@ def create_bank3_qr(request):
         )
         qr = _first_data(qr_result, 'QR нэхэмжлэл үүсгэж чадсангүй.')
         image, text = qr.get('qr_image'), qr.get('qrtext')
-        if not isinstance(image, str) or not image or not isinstance(text, str):
+        qr_token = qr.get('qr_token')
+        if (
+            not isinstance(image, str) or not image or not isinstance(text, str)
+            or not isinstance(qr_token, str) or not qr_token
+        ):
             raise Bank3Error('Bank3 QR мэдээлэл буруу байна.')
-        return JsonResponse({'qr_image': image, 'qrtext': text})
+        invoice_id = uuid4().hex
+        cache.set(
+            f'bank3-qr:{user_session.user.pk}:{invoice_id}',
+            {
+                'account_id': account_id,
+                'session_token': session_token,
+                'qr_token': qr_token,
+            },
+            timeout=INVOICE_TTL_SECONDS,
+        )
+        return JsonResponse({
+            'qr_image': image,
+            'qrtext': text,
+            'invoice_id': invoice_id,
+        })
+    except Bank3Error as exc:
+        return JsonResponse({'message': str(exc)}, status=502)
+
+
+@never_cache
+@require_POST
+def bank3_qr_status(request):
+    user_session = get_session(request)
+    if user_session is None:
+        return JsonResponse({'message': 'Нэвтэрч орно уу.'}, status=401)
+    try:
+        body = json.loads(request.body)
+    except (ValueError, UnicodeDecodeError, RequestDataTooBig):
+        return JsonResponse({'message': 'Буруу хүсэлт.'}, status=400)
+    invoice_id = body.get('invoice_id') if isinstance(body, dict) else None
+    if not isinstance(invoice_id, str) or not re.fullmatch(r'[0-9a-f]{32}', invoice_id):
+        return JsonResponse({'message': 'Нэхэмжлэлийн дугаар буруу байна.'}, status=400)
+
+    cache_key = f'bank3-qr:{user_session.user.pk}:{invoice_id}'
+    invoice = cache.get(cache_key)
+    if invoice is None:
+        return JsonResponse({'message': 'Нэхэмжлэлийн хугацаа дууссан байна.'}, status=410)
+    try:
+        result = _post_bank3(
+            '/api/qr/',
+            {
+                'action': 'getQRDetails',
+                'account_id': invoice['account_id'],
+                'qr_token': invoice['qr_token'],
+            },
+            invoice['session_token'],
+        )
+        details = _first_data(result, 'Нэхэмжлэлийн төлөв авахад алдаа гарлаа.')
+        is_paid = details.get('is_paid')
+        if not isinstance(is_paid, bool):
+            raise Bank3Error('Bank3 төлбөрийн төлөв буруу байна.')
+        if is_paid:
+            cache.delete(cache_key)
+        return JsonResponse({'is_paid': is_paid})
     except Bank3Error as exc:
         return JsonResponse({'message': str(exc)}, status=502)

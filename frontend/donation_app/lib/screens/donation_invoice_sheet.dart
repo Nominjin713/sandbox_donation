@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
+import 'dart:async';
 
 import '../services/event_service.dart';
 import '../services/bank3_service.dart';
@@ -55,6 +56,7 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
   DonationInvoice? _invoice;
   Bank3Qr? _qr;
   bool _creatingQr = false;
+  bool _paymentConfirmed = false;
 
   @override
   void initState() {
@@ -101,6 +103,7 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
         _qr = qr;
         _creatingQr = false;
       });
+      unawaited(_watchPayment(qr.invoiceId));
     } on Bank3Exception catch (error) {
       _bankPasswordController.clear();
       if (!mounted) return;
@@ -123,6 +126,60 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
         const SnackBar(content: Text('Bank3 сервертэй холбогдож чадсангүй.')),
       );
     }
+  }
+
+  Future<void> _watchPayment(String invoiceId) async {
+    final bank3 = Bank3Service(widget.authService);
+    final deadline = DateTime.now().add(const Duration(minutes: 30));
+    while (mounted && !_paymentConfirmed && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(seconds: 3));
+      if (!mounted || _paymentConfirmed) return;
+      try {
+        if (await bank3.isPaid(invoiceId)) {
+          if (!mounted) return;
+          setState(() => _paymentConfirmed = true);
+          await _showPaymentSuccess();
+          return;
+        }
+      } on AuthException catch (error) {
+        if (error.statusCode == 401 || error.statusCode == 410) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(error.message)),
+          );
+          return;
+        }
+      } catch (_) {
+        // Түр зуурын сүлжээний алдаанд дараагийн poll дээр дахин оролдоно.
+      }
+    }
+    if (mounted && !_paymentConfirmed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Нэхэмжлэлийн хугацаа дууслаа. Шинэ QR үүсгэнэ үү.')),
+      );
+    }
+  }
+
+  Future<void> _showPaymentSuccess() async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.check_circle_rounded, color: brandAquaDeep, size: 52),
+        title: const Text('Төлбөр амжилттай орлоо'),
+        content: const Text('Таны хандив амжилттай бүртгэгдлээ.'),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              Navigator.of(context).pop();
+            },
+            child: const Text('Хандивын хуудас руу буцах'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _backToForm() => setState(() => _invoice = null);
@@ -404,6 +461,12 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
         ),
         const SizedBox(height: 12),
         SelectableText(qr.text, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        const Text(
+          'Төлбөрийг 3 секунд тутам шалгана. Төлсний дараа автоматаар мэдэгдэнэ.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: brandInkSoft, height: 1.4),
+        ),
         const SizedBox(height: 16),
         BrandGradientButton(
           onPressed: () => _copy(qr.text, 'QR утгыг хууллаа.'),
