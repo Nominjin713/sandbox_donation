@@ -1,5 +1,6 @@
 from django.urls import path
 from accounts import views
+from events.bank3 import create_bank3_qr
 from events import views as event_views  # ШИНЭ: админы үйл ажиллагааны жагсаалт
 from django.urls import path, include
 from django.conf import settings                    # ШИНЭ
@@ -10,6 +11,7 @@ from django.utils.html import escape
 
 def api_index(request):
     endpoints = [
+        ('POST', '/payments/bank3/qr', 'Bank3 QR invoice'),
         ('GET', '/health', 'Серверийн төлөв'),
         ('POST', '/auth/register', 'Бүртгэл үүсгэх'),
         ('POST', '/auth/login', 'Нэвтрэх'),
@@ -62,6 +64,7 @@ def api_index(request):
 urlpatterns = [
     path('', api_index, name='api_index'),
     path('health', views.health),
+    path('payments/bank3/qr', create_bank3_qr),
     path('auth/register', views.register),
     path('auth/login', views.login),
     path('auth/forgot-password', views.forgot_password),

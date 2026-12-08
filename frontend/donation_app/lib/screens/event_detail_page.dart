@@ -124,7 +124,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
 
       // ШИНЭ: бүртгүүлсний дараа хандивын нэхэмжлэлийг шууд нээнэ
       if (!cancel && result.hasBankAccount) {
-        await showDonationInvoiceSheet(context, event: result);
+        await showDonationInvoiceSheet(
+          context,
+          event: result,
+          authService: _api,
+        );
       }
     } on AuthException catch (error) {
       if (!mounted) return;
@@ -951,7 +955,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
             height: 50,
             icon: const Icon(Icons.volunteer_activism_rounded),
             label: 'Хандив өргөх',
-            onPressed: () => showDonationInvoiceSheet(context, event: event),
+            onPressed: () => showDonationInvoiceSheet(
+              context,
+              event: event,
+              authService: _api,
+            ),
           ),
           const SizedBox(height: 8),
           const Text(

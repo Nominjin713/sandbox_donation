@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import '../services/event_service.dart';
 import '../services/bank3_service.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 
 /// ШИНЭ: Хандивын төлбөрийн нэхэмжлэл бэлтгэх доод хуудас.
@@ -14,19 +15,28 @@ import '../theme/app_theme.dart';
 Future<void> showDonationInvoiceSheet(
   BuildContext context, {
   required EventRecord event,
+  required AuthService authService,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => DonationInvoiceSheet(event: event),
+    builder: (_) => DonationInvoiceSheet(
+      event: event,
+      authService: authService,
+    ),
   );
 }
 
 class DonationInvoiceSheet extends StatefulWidget {
-  const DonationInvoiceSheet({super.key, required this.event});
+  const DonationInvoiceSheet({
+    super.key,
+    required this.event,
+    required this.authService,
+  });
 
   final EventRecord event;
+  final AuthService authService;
 
   @override
   State<DonationInvoiceSheet> createState() => _DonationInvoiceSheetState();
@@ -78,7 +88,7 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
 
     setState(() => _creatingQr = true);
     try {
-      final qrRequest = Bank3Service().createQr(
+      final qrRequest = Bank3Service(widget.authService).createQr(
         email: _bankEmailController.text,
         password: _bankPasswordController.text,
         amount: _amount,
@@ -92,6 +102,13 @@ class _DonationInvoiceSheetState extends State<DonationInvoiceSheet> {
         _creatingQr = false;
       });
     } on Bank3Exception catch (error) {
+      _bankPasswordController.clear();
+      if (!mounted) return;
+      setState(() => _creatingQr = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    } on AuthException catch (error) {
       _bankPasswordController.clear();
       if (!mounted) return;
       setState(() => _creatingQr = false);
