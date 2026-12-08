@@ -13,6 +13,11 @@ def main():
 
     if os.environ.get('RUN_MIGRATIONS', 'true').lower() == 'true':
         call_command('migrate', interactive=False)
+    # ШИНЭ: ADMIN_PASSWORD тохируулсан бол deploy бүрт админ эрхийг үүсгэнэ/шинэчилнэ.
+    # Нууц үг тодорхойгүй бол алгасна — нийтэд нээлттэй сервер дээр анхдагч
+    # сул нууц үгтэй админ санамсаргүй үүсэхээс сэргийлнэ.
+    if os.environ.get('ADMIN_PASSWORD'):
+        call_command('seed_admin', verbosity=0)
     serve(application, host='0.0.0.0', port=int(os.environ.get('PORT', '8080')),
           threads=4, channel_timeout=60)
 
