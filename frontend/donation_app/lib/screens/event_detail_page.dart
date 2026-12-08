@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/auth_service.dart';
 import '../services/event_service.dart';
@@ -951,7 +952,19 @@ class _EventDetailPageState extends State<EventDetailPage> {
             height: 50,
             icon: const Icon(Icons.volunteer_activism_rounded),
             label: 'Хандив өргөх',
-            onPressed: () => showDonationInvoiceSheet(context, event: event),
+            onPressed: () async {
+              final uri = Uri.parse('https://tusul-bank-1.onrender.com/qr');
+              final opened = await launchUrl(
+                uri,
+                mode: LaunchMode.externalApplication,
+              );
+              if (!mounted || opened) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('QR холбоосыг нээж чадсангүй. Дахин оролдоно уу.'),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 8),
           const Text(
